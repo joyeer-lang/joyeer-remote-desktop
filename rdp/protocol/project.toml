@@ -1,0 +1,7 @@
+schema-version = 1
+
+[module]
+name = "remote_desktop.rdp.wire"
+kind = "source"
+sources = ["tpkt.joyeer", "mcs.joyeer", "rdp_pdu.joyeer", "ergonomics.joyeer", "scancode.joyeer", "egfx.joyeer", "rdpeudp.joyeer"]
+dependencies = ["System", "Foundation"]

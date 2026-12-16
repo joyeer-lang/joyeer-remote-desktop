@@ -1,0 +1,12 @@
+build/
+out/
+target/
+**/target/
+rdp/tls/native/*.a
+hal/native/*.a
+
+.DS_Store
+.vscode/*
+!.vscode/settings.json
+.idea/
+*.code-workspace
