@@ -1,12 +1,50 @@
+# Build outputs
 build/
 out/
 target/
-**/target/
 rdp/tls/native/*.a
 hal/native/*.a
 
+# macOS and editors
 .DS_Store
 .vscode/*
 !.vscode/settings.json
 .idea/
 *.code-workspace
+
+# Xcode local state and generated workspace
+xcuserdata/
+*.xcuserstate
+*.xcodeproj/project.xcworkspace/contents.xcworkspacedata
+DerivedData/
+XcodeDerivedData/
+*.xcresult/
+*.xcarchive/
+*.dSYM/
+*.dSYM.zip
+
+# Local signing configuration, credentials and certificates
+Local.xcconfig
+*.p8
+*.p12
+*.pfx
+*.key
+*.pem
+*.cer
+*.certSigningRequest
+*.provisionprofile
+*.mobileprovision
+.env
+.env.local
+
+# Local exports and release packages
+XcodeExport/
+*.app/
+*.dmg
+*.pkg
+Joyeer-Remote-Desktop*.zip
+Joyeer Remote Desktop*.zip
+SHA256SUMS.txt
+DistributionSummary.plist
+ExportOptions.plist
+Packaging.log

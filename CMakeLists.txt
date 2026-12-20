@@ -29,6 +29,20 @@ if(APPLE)
                 "${CMAKE_CURRENT_SOURCE_DIR}/../joyeer-lang/out/build/macos-release/bin"
                 "${CMAKE_CURRENT_SOURCE_DIR}/../joyeer/out/build/macos-release/bin")
         if(JOYEER_FERN)
+            set(fern_profile --release)
+            if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+                set(fern_profile "")
+            endif()
+            set(bin_dir "${CMAKE_CURRENT_BINARY_DIR}/bin")
+            add_custom_target(JoyeerRemoteDesktopExecutable
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${bin_dir}"
+                COMMAND "${JOYEER_FERN}" build ${fern_profile}
+                    --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/rdp/server/project.toml"
+                    --bin-dir "${bin_dir}"
+                DEPENDS JoyeerRemoteDesktopTls
+                COMMENT "Building the Joyeer RDP server"
+                VERBATIM)
+
             set(app "${CMAKE_CURRENT_BINARY_DIR}/Joyeer Remote Desktop.app")
             add_custom_target(JoyeerRemoteDesktopApp
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${app}/Contents/MacOS" "${app}/Contents/Resources"
@@ -36,11 +50,10 @@ if(APPLE)
                     "${CMAKE_CURRENT_SOURCE_DIR}/rdp/server/Info.plist" "${app}/Contents/Info.plist"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different
                     "${CMAKE_CURRENT_SOURCE_DIR}/rdp/server/AppIcon.icns" "${app}/Contents/Resources/AppIcon.icns"
-                COMMAND "${JOYEER_FERN}" build --release
-                    --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/rdp/server/project.toml"
-                    --bin-dir "${app}/Contents/MacOS"
+                COMMAND "${CMAKE_COMMAND}" -E copy
+                    "${bin_dir}/remote-desktop-rdp-server" "${app}/Contents/MacOS/"
                 COMMAND /usr/bin/codesign --force --sign - "${app}"
-                DEPENDS JoyeerRemoteDesktopTls
+                DEPENDS JoyeerRemoteDesktopExecutable
                 COMMENT "Building Joyeer Remote Desktop.app"
                 VERBATIM)
         else()

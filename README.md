@@ -58,6 +58,59 @@ Connect to `<mac-ip>:<port>` in `mstsc.exe`. The standalone CLI also accepts
 > clients yet. Anyone who can reach the port can view and control the Mac. Only
 > expose the server on an isolated, trusted network, never to the internet.
 
+## Build and distribute with Xcode
+
+Open [JoyeerRemoteDesktop.xcodeproj](JoyeerRemoteDesktop.xcodeproj), select
+**JoyeerRemoteDesktop → My Mac**, and use **Product → Run** for a locally
+signed Debug build. The target is for Apple Silicon and macOS 27.2 or later.
+Xcode runs the same CMake and Fern build as the command line for the executable,
+then assembles and signs the app itself. The prerequisites above still apply.
+
+For distribution outside the Mac App Store:
+
+1. Sign in under **Xcode → Settings → Apple Accounts**. Install a **Developer ID
+   Application** certificate with its matching private key in your login keychain.
+2. Create `Local.xcconfig` next to the project and add `DEVELOPMENT_TEAM = YOUR_TEAM_ID`.
+   If Xcode cannot find Fern, also add `JOYEER_FERN = /absolute/path/to/fern`.
+   This file is ignored by Git. Keep passwords and private keys out of it.
+3. Choose **Product → Archive**. The shared scheme builds Release with Hardened
+   Runtime, a Developer ID signature, and a secure timestamp.
+4. In **Window → Organizer → Archives**, choose **Distribute App → Direct
+   Distribution** and follow the prompts to submit to Apple for notarization.
+   After acceptance, export the notarized app from Organizer. This flow uses
+   Xcode's Apple account, not a `notarytool` keychain profile.
+
+An archive alone is not notarized. For GitHub Releases, package the **exported**
+app, not the `.xcarchive` or the ad-hoc signed CMake build. For example, from
+the export directory:
+
+```bash
+xcrun stapler validate "Joyeer Remote Desktop.app"
+ditto -c -k --keepParent "Joyeer Remote Desktop.app" Joyeer-Remote-Desktop-arm64.zip
+shasum -a 256 Joyeer-Remote-Desktop-arm64.zip > SHA256SUMS.txt
+```
+
+### Build a signed DMG
+
+After steps 1 and 2 above, select **PackageDMG → My Mac** and choose
+**Product → Build** (`Cmd+B`), or run from the repository root:
+
+```bash
+xcodebuild -project JoyeerRemoteDesktop.xcodeproj -scheme PackageDMG build
+```
+
+The scheme builds a fresh Release app, packages it with an Applications
+shortcut, and signs the disk image with the same Developer ID certificate.
+It writes `Joyeer-Remote-Desktop-<version>-<architecture>.dmg` and
+`SHA256SUMS.txt` to `out/release/`. Rebuilding replaces the same version's
+image and the checksum file.
+
+This is a local build, not an upload. For public distribution, submit the
+**DMG** to [Apple for notarization](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow),
+staple the accepted ticket to the DMG, then regenerate its SHA-256 checksum
+because stapling changes the file. The scheme does not reuse an app exported
+from Organizer.
+
 ## Command line: Connect from Windows `mstsc.exe` to macOS
 
 1. Bundle the static OpenSSL 3 archive and build the Release RDP server binary:
