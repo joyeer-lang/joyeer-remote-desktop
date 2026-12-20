@@ -1,0 +1,261 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXAggregateTarget section */
+		D00000000000000000000003 /* PackageDMG */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = F00000000000000000000009 /* PackageDMG configurations */;
+			buildPhases = (
+				E00000000000000000000003 /* Package signed DMG */,
+			);
+			dependencies = (
+				D00000000000000000000005 /* PBXTargetDependency */,
+			);
+			name = PackageDMG;
+			productName = PackageDMG;
+		};
+/* End PBXAggregateTarget section */
+
+/* Begin PBXBuildFile section */
+		A00000000000000000000001 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* AppIcon.icns */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D00000000000000000000004 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000000000000000000002 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D00000000000000000000001;
+			remoteInfo = JoyeerRemoteDesktop;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		B00000000000000000000001 /* Joyeer Remote Desktop.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = "Joyeer Remote Desktop.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000002 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+		B00000000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B00000000000000000000004 /* main.joyeer */ = {isa = PBXFileReference; lastKnownFileType = text; path = main.joyeer; sourceTree = "<group>"; };
+		B00000000000000000000005 /* project.toml */ = {isa = PBXFileReference; lastKnownFileType = text; path = project.toml; sourceTree = "<group>"; };
+		B00000000000000000000006 /* CMakeLists.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = CMakeLists.txt; sourceTree = "<group>"; };
+		B00000000000000000000007 /* build_xcode.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = scripts/build_xcode.py; sourceTree = "<group>"; };
+		B00000000000000000000008 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		B00000000000000000000009 /* JoyeerRemoteDesktop.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = JoyeerRemoteDesktop.xcconfig; sourceTree = "<group>"; };
+		B0000000000000000000000A /* package_dmg.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = scripts/package_dmg.py; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		C00000000000000000000001 /* hal */ = {isa = PBXFileSystemSynchronizedRootGroup; path = hal; sourceTree = "<group>"; };
+		C00000000000000000000002 /* protocol */ = {isa = PBXFileSystemSynchronizedRootGroup; path = protocol; sourceTree = "<group>"; };
+		C00000000000000000000003 /* session */ = {isa = PBXFileSystemSynchronizedRootGroup; path = session; sourceTree = "<group>"; };
+		C00000000000000000000004 /* tls */ = {isa = PBXFileSystemSynchronizedRootGroup; path = tls; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXGroup section */
+		C00000000000000000000005 = {
+			isa = PBXGroup;
+			children = (
+				C00000000000000000000001 /* hal */,
+				C00000000000000000000006 /* rdp */,
+				B00000000000000000000006 /* CMakeLists.txt */,
+				B00000000000000000000009 /* JoyeerRemoteDesktop.xcconfig */,
+				B00000000000000000000007 /* build_xcode.py */,
+				B0000000000000000000000A /* package_dmg.py */,
+				B00000000000000000000008 /* README.md */,
+				C00000000000000000000008 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C00000000000000000000006 /* rdp */ = {
+			isa = PBXGroup;
+			children = (
+				C00000000000000000000002 /* protocol */,
+				C00000000000000000000007 /* server */,
+				C00000000000000000000003 /* session */,
+				C00000000000000000000004 /* tls */,
+			);
+			path = rdp;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000007 /* server */ = {
+			isa = PBXGroup;
+			children = (
+				B00000000000000000000002 /* AppIcon.icns */,
+				B00000000000000000000003 /* Info.plist */,
+				B00000000000000000000004 /* main.joyeer */,
+				B00000000000000000000005 /* project.toml */,
+			);
+			path = server;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000008 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B00000000000000000000001 /* Joyeer Remote Desktop.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D00000000000000000000001 /* JoyeerRemoteDesktop */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F00000000000000000000006 /* Target configurations */;
+			buildPhases = (
+				E00000000000000000000001 /* Build Joyeer executable */,
+				E00000000000000000000002 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = JoyeerRemoteDesktop;
+			productName = "Joyeer Remote Desktop";
+			productReference = B00000000000000000000001 /* Joyeer Remote Desktop.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D00000000000000000000002 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+			};
+			buildConfigurationList = F00000000000000000000005 /* Project configurations */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = C00000000000000000000005;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C00000000000000000000008 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D00000000000000000000001 /* JoyeerRemoteDesktop */,
+				D00000000000000000000003 /* PackageDMG */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E00000000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (A00000000000000000000001 /* AppIcon.icns in Resources */);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		E00000000000000000000001 /* Build Joyeer executable */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/scripts/build_xcode.py");
+			name = "Build Joyeer executable";
+			outputPaths = ("$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)");
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec /usr/bin/python3 \"$SRCROOT/scripts/build_xcode.py\"\n";
+		};
+		E00000000000000000000003 /* Package signed DMG */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/$(PRODUCT_NAME).app",
+				"$(SRCROOT)/scripts/package_dmg.py",
+			);
+			name = "Package signed DMG";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec /usr/bin/python3 \"$SRCROOT/scripts/package_dmg.py\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D00000000000000000000005 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D00000000000000000000001 /* JoyeerRemoteDesktop */;
+			targetProxy = D00000000000000000000004 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F00000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B00000000000000000000009 /* JoyeerRemoteDesktop.xcconfig */;
+			buildSettings = {};
+			name = Debug;
+		};
+		F00000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B00000000000000000000009 /* JoyeerRemoteDesktop.xcconfig */;
+			buildSettings = {};
+			name = Release;
+		};
+		F00000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+			};
+			name = Debug;
+		};
+		F00000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Developer ID Application";
+				OTHER_CODE_SIGN_FLAGS = "--timestamp";
+			};
+			name = Release;
+		};
+		F00000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {};
+			name = Debug;
+		};
+		F00000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F00000000000000000000005 /* Project configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F00000000000000000000001 /* Debug */,
+				F00000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F00000000000000000000006 /* Target configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F00000000000000000000003 /* Debug */,
+				F00000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F00000000000000000000009 /* PackageDMG configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F00000000000000000000007 /* Debug */,
+				F00000000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D00000000000000000000002 /* Project object */;
+}

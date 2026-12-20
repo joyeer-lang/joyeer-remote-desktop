@@ -508,7 +508,7 @@ public func isRdpAppBundle(): Bool {
     let bundle = get(obj: cls(name: "NSBundle"), name: "mainBundle")
     let id = get(obj: bundle, name: "bundleIdentifier")
     let app = rtMsg1IntRetBool(fn: send(), target: id, sel: sel(name: "isEqualToString:"),
-        a0: ns(text: "org.joyeer.RemoteDesktop"))
+        a0: ns(text: "com.joyeer.RemoteDesktop"))
     rtPoolPop(pool: pool)
     return app
 }
