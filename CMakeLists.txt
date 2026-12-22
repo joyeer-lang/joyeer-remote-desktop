@@ -43,6 +43,8 @@ if(APPLE)
                 COMMENT "Building the Joyeer RDP server"
                 VERBATIM)
 
+            set(JOYEER_CODESIGN_IDENTITY "-" CACHE STRING
+                "Code signing identity for Joyeer Remote Desktop.app ('-' for ad-hoc signing)")
             set(app "${CMAKE_CURRENT_BINARY_DIR}/Joyeer Remote Desktop.app")
             add_custom_target(JoyeerRemoteDesktopApp
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${app}/Contents/MacOS" "${app}/Contents/Resources"
@@ -52,7 +54,7 @@ if(APPLE)
                     "${CMAKE_CURRENT_SOURCE_DIR}/rdp/server/AppIcon.icns" "${app}/Contents/Resources/AppIcon.icns"
                 COMMAND "${CMAKE_COMMAND}" -E copy
                     "${bin_dir}/remote-desktop-rdp-server" "${app}/Contents/MacOS/"
-                COMMAND /usr/bin/codesign --force --sign - "${app}"
+                COMMAND /usr/bin/codesign --force --sign "${JOYEER_CODESIGN_IDENTITY}" "${app}"
                 DEPENDS JoyeerRemoteDesktopExecutable
                 COMMENT "Building Joyeer Remote Desktop.app"
                 VERBATIM)

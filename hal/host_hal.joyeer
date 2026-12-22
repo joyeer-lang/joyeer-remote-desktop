@@ -859,15 +859,16 @@ public struct MacHostControlHandle {
         }
         if curScale < 0.5 { curScale = 0.5 }
         if curScale > 3.0 { curScale = 3.0 }
-        if sz.width * curScale > 64.0 { curScale = 64.0 / sz.width }
-        if sz.height * curScale > 64.0 { curScale = 64.0 / sz.height }
+        // Keep cursor within the 60x60 unfragmented Fast-Path PTR_NEW limit (< 16 KiB).
+        if sz.width * curScale > 60.0 { curScale = 60.0 / sz.width }
+        if sz.height * curScale > 60.0 { curScale = 60.0 / sz.height }
 
         var w = ((sz.width * curScale + 0.5) as Int) as UInt32
         var h = ((sz.height * curScale + 0.5) as Int) as UInt32
         if w < 1 { w = 1 }
         if h < 1 { h = 1 }
-        if w > 64 { w = 64 }
-        if h > 64 { h = 64 }
+        if w > 60 { w = 60 }
+        if h > 60 { h = 60 }
 
         let rgbaBytes = (w as Int) * (h as Int) * 4
         var pixels = makeZeroBuffer(count: rgbaBytes)
@@ -887,11 +888,14 @@ public struct MacHostControlHandle {
         let cgImg = hostMsgCGImageForRect(fn: send, target: img,
             sel: hostSelRegister(name: hostCstr(text: "CGImageForProposedRect:context:hints:")),
             rect: &rectBuf, ctx: 0, hints: 0)
-        if cgImg != 0 {
-            hostCgContextDrawImage(ctx: ctx,
-                rect: CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: w as Double, height: h as Double)),
-                image: cgImg)
+        if cgImg == 0 {
+            hostCgContextRelease(ctx: ctx)
+            hostPoolPop(pool: pool)
+            return .Ok(.None)
         }
+        hostCgContextDrawImage(ctx: ctx,
+            rect: CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: w as Double, height: h as Double)),
+            image: cgImg)
         hostCgContextRelease(ctx: ctx)
 
         let hot = hostMsg0CGPoint(fn: send, target: cursor,
@@ -905,22 +909,27 @@ public struct MacHostControlHandle {
 
         // Un-premultiply RGBA in pure Joyeer for crisp Windows 32bpp cursor alpha compositing.
         let pixelCount = (w as Int) * (h as Int)
+        var hasVisiblePixel = false
         var i = 0
         while i < pixelCount && (i * 4 + 3) < pixels.count {
             let a = pixels[i * 4 + 3] as UInt32
-            if a > 0 && a < 255 {
-                let r = ((pixels[i * 4 + 0] as UInt32) * 255) / a
-                let g = ((pixels[i * 4 + 1] as UInt32) * 255) / a
-                let b = ((pixels[i * 4 + 2] as UInt32) * 255) / a
-                let rVal: UInt32 = if r > 255 { 255 } else { r }
-                let gVal: UInt32 = if g > 255 { 255 } else { g }
-                let bVal: UInt32 = if b > 255 { 255 } else { b }
-                &pixels[i * 4 + 0] = rVal as UInt8
-                &pixels[i * 4 + 1] = gVal as UInt8
-                &pixels[i * 4 + 2] = bVal as UInt8
+            if a > 0 {
+                hasVisiblePixel = true
+                if a < 255 {
+                    let r = ((pixels[i * 4 + 0] as UInt32) * 255) / a
+                    let g = ((pixels[i * 4 + 1] as UInt32) * 255) / a
+                    let b = ((pixels[i * 4 + 2] as UInt32) * 255) / a
+                    let rVal: UInt32 = if r > 255 { 255 } else { r }
+                    let gVal: UInt32 = if g > 255 { 255 } else { g }
+                    let bVal: UInt32 = if b > 255 { 255 } else { b }
+                    &pixels[i * 4 + 0] = rVal as UInt8
+                    &pixels[i * 4 + 1] = gVal as UInt8
+                    &pixels[i * 4 + 2] = bVal as UInt8
+                }
             }
             i = i + 1
         }
+        if !hasVisiblePixel { return .Ok(.None) }
         return .Ok(.Some(HostCursorSnapshot(
             seed: seed,
             width: w as UInt16,

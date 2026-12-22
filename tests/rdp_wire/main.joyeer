@@ -65,6 +65,28 @@ private func testX224AndMcs(): Int {
     failures = failures + check(name: "DemandActive uses mcsServerChannelId initiator",
         ok: da.count > 200 && rdpReadU16BE(bytes: da, offset: 8) == (mcsServerChannelId - 1001))
 
+    // Fast-Path pointer fallback never hides the cursor with PTR_NULL (0x05).
+    var maxRgba: [UInt8] = []
+    var pi = 0
+    while pi < 60 * 60 * 4 {
+        &maxRgba.append(element: 255)
+        pi = pi + 1
+    }
+    let maxPtr = buildFastPathNewPointer(cacheIndex: 0, width: 60, height: 60,
+        hotspotX: 4, hotspotY: 4, rgba: maxRgba)
+    failures = failures + check(name: "FastPath 60x60 pointer emits PTR_NEW (0x0B) under 16KiB",
+        ok: maxPtr.count < 16384 && maxPtr.count > 14400 && maxPtr[3] == 0x0B)
+    var overRgba: [UInt8] = []
+    var oi = 0
+    while oi < 64 * 64 * 4 {
+        &overRgba.append(element: 255)
+        oi = oi + 1
+    }
+    let overPtr = buildFastPathNewPointer(cacheIndex: 0, width: 64, height: 64,
+        hotspotX: 4, hotspotY: 4, rgba: overRgba)
+    failures = failures + check(name: "Oversized FastPath pointer falls back to PTR_DEFAULT (0x06), not PTR_NULL",
+        ok: overPtr.count == 5 && overPtr[2] == 0x06)
+
     return failures
 }
 

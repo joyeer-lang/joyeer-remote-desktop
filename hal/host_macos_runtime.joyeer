@@ -54,7 +54,7 @@ internal func rtSymbolAddress(name: String): Int
 private func rtBytesAddress(bytes: inout [UInt8]): Int
 
 @c_extern(symbol: "joyeer_intrinsic_load_u32")
-private func rtLoadU32(address: Int): UInt32
+internal func rtLoadU32(address: Int): UInt32
 
 @c_extern(symbol: "joyeer_intrinsic_load_u64")
 private func rtLoadU64(address: Int): UInt64
@@ -433,7 +433,7 @@ internal func rtCstr(text: String): [UInt8] {
     return out
 }
 
-private func rtZeroBytes(count: Int): [UInt8] {
+internal func rtZeroBytes(count: Int): [UInt8] {
     var out: [UInt8] = []
     var i = 0
     while i < count {
@@ -458,7 +458,7 @@ private func rtWriteU64LE(buf: inout [UInt8], offset: Int, v: UInt64) {
     }
 }
 
-private func rtReadU64LE(buf: [UInt8], offset: Int): UInt64 {
+internal func rtReadU64LE(buf: [UInt8], offset: Int): UInt64 {
     var acc: UInt64 = 0
     var i = 0
     while i < 8 {

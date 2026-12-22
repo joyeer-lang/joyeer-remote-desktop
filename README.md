@@ -34,25 +34,43 @@ cmake --build out/build --target JoyeerRemoteDesktopApp
 open "out/build/Joyeer Remote Desktop.app"
 ```
 
+Pass `-DJOYEER_CODESIGN_IDENTITY="Apple Development"` (or a specific signing
+identity from `security find-identity -v -p codesigning`) to sign with a
+stable certificate instead of the default ad-hoc `-` signature, so macOS keeps
+Screen Recording and Accessibility permissions across rebuilds.
+
+Only one menu bar instance runs per macOS user, even across different app
+copies and `--menu-bar` launches. Opening another copy leaves the existing
+server and any connected client undisturbed. Quit the app before switching
+builds. Stopping the server alone keeps the menu bar instance running.
+
 On launch (without a Dock icon or main window), the app checks **Screen
 Recording** and **Accessibility** permissions and starts the server
 automatically once both are granted. If either permission is missing, it stays
 stopped (`Permissions required`) and prompts you to grant **Screen Recording**
 (to share the display) and/or **Accessibility** (to allow remote keyboard and
-mouse input). Approve each in macOS, then return to the display icon in the
-menu bar → **System Permissions** or **Start Server** (or reopen the app if
-macOS asks). Choose **Later** to defer setup. Retrying a permission opens its
-pane in System Settings → Privacy & Security.
+mouse input). Use **System Permissions** in the menu bar to grant any remaining
+permission. The app resumes startup when it detects both grants; reopen it if
+macOS asks. Choose **Later** to defer startup until you select **Start Server**
+or reopen the app. Retrying a permission opens its pane in System Settings →
+Privacy & Security.
 
-The menu shows the listener or connected client and remembers your choices for
-access, port, frame rate, bit rate, Ctrl key mapping, cursor, and virtual
-display settings. Stop the server before changing settings. **Stop Server** and
-**Quit Remote Desktop** both disconnect the client and release the listener.
+Each time you open the menu, it lists the Mac's network IPv4 addresses
+above **Start Server** or **Stop Server**. Click a **Connection Address**
+(for example, `192.168.1.42:3389`) to copy the address and port. If there are several,
+use the address on the same network as the Windows PC.
 
-**This Mac Only** (the default) binds to `127.0.0.1`. To connect from Windows,
-choose **All Interfaces** and confirm when starting.
-Connect to `<mac-ip>:<port>` in `mstsc.exe`. The standalone CLI also accepts
+Copying an address does not enable remote access. **This Mac Only** (the
+default) binds to `127.0.0.1`. To connect from Windows, stop the server,
+choose **Access → All Interfaces** and confirm the warning, then select
+**Start Server**. Once confirmed, future launches start the server
+automatically. Paste the copied address into `mstsc.exe`. The standalone CLI also accepts
 `--menu-bar` as its first argument to run the same menu without packaging.
+
+The app remembers your choices for access, port, frame rate, bit rate, Ctrl
+key mapping, cursor, and virtual display settings. Stop the server before
+changing settings. **Stop Server** and **Quit Remote Desktop** both disconnect
+the client and release the listener.
 
 > **Warning:** TLS encrypts traffic but this server does not authenticate
 > clients yet. Anyone who can reach the port can view and control the Mac. Only
@@ -92,8 +110,22 @@ shasum -a 256 Joyeer-Remote-Desktop-arm64.zip > SHA256SUMS.txt
 
 ### Build a signed DMG
 
-After steps 1 and 2 above, select **PackageDMG → My Mac** and choose
-**Product → Build** (`Cmd+B`), or run from the repository root:
+Run the one-command release script from the repository root to build the
+Release app, run the Release test suites, package a Developer ID signed DMG,
+and write `SHA256SUMS.txt` under `out/release/`:
+
+```bash
+python3 scripts/release_dmg.py
+```
+
+The script automatically picks up `Local.xcconfig` (or detects a single
+installed **Developer ID Application** certificate and sibling `fern` binary).
+You can also pass `--fern /path/to/fern`, `--team YOUR_TEAM_ID`, `--version 0.1.0`,
+or `--notary-profile <profile>` (to submit to Apple notarization, staple the
+ticket, and refresh `SHA256SUMS.txt` automatically).
+
+Alternatively, after steps 1 and 2 above, select **PackageDMG → My Mac** in
+Xcode and choose **Product → Build** (`Cmd+B`), or run:
 
 ```bash
 xcodebuild -project JoyeerRemoteDesktop.xcodeproj -scheme PackageDMG build

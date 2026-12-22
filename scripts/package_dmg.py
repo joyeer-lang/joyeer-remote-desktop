@@ -19,6 +19,19 @@ def main() -> None:
     subprocess.run(
         ["codesign", "--verify", "--deep", "--strict", "-R=" + developer_id, app], check=True
     )
+    entitlements = subprocess.run(
+        ["codesign", "-d", "--entitlements", "-", "--xml", app],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    ).stdout
+    if entitlements:
+        ent_dict = plistlib.loads(entitlements)
+        if ent_dict.get("com.apple.security.get-task-allow"):
+            raise SystemExit(
+                "error: Release app has com.apple.security.get-task-allow enabled "
+                "(set CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO for Release)."
+            )
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     version = info["CFBundleShortVersionString"]
     if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", version):
