@@ -23,6 +23,19 @@ private func check(name: String, ok: Bool): Int {
     return 0
 }
 
+private func menuEntered(): Int { return 42 }
+
+private func trySecondMenu(): Int {
+    return withRdpMenuLock(path: "target/menu-instance-test.lock", run: menuEntered)
+}
+
+private func testSingleMenu(): Int {
+    let duplicate = withRdpMenuLock(path: "target/menu-instance-test.lock", run: trySecondMenu)
+    let reopened = trySecondMenu()
+    return check(name: "a second menu skips startup while locked, then starts after exit",
+        ok: duplicate == 0 && reopened == 42)
+}
+
 private func testMenuPermissions(): Int {
     let first = missingRdpPermissions(screenRecording: false, accessibility: false)
     var failures = check(name: "guide offers both permissions on a new Mac",
@@ -43,6 +56,30 @@ private func testMenuPermissions(): Int {
         ok: rdpLaunchAction(screenRecording: true, accessibility: true, allInterfaces: false) == .StartServer)
     failures = failures + check(name: "launch confirms before binding all interfaces when permissions are granted",
         ok: rdpLaunchAction(screenRecording: true, accessibility: true, allInterfaces: true) == .ConfirmAllInterfaces)
+    failures = failures + check(name: "pending start waits without repeating the permission prompt",
+        ok: rdpLaunchAction(screenRecording: true, accessibility: false, allInterfaces: false,
+            rechecking: true) == .WaitForPermissions)
+    failures = failures + check(name: "the last permission grant resumes local startup",
+        ok: rdpLaunchAction(screenRecording: true, accessibility: true, allInterfaces: false,
+            rechecking: true) == .StartServer)
+    failures = failures + check(name: "resuming startup still requires confirmation for network access",
+        ok: rdpLaunchAction(screenRecording: true, accessibility: true, allInterfaces: true,
+            rechecking: true) == .ConfirmAllInterfaces)
+    failures = failures + check(name: "confirmed all-interfaces setting auto-starts on launch",
+        ok: rdpLaunchAction(screenRecording: true, accessibility: true, allInterfaces: true,
+            allInterfacesConfirmed: true) == .StartServer)
+    failures = failures + check(name: "confirmed all-interfaces setting auto-starts after permissions are granted",
+        ok: rdpLaunchAction(screenRecording: true, accessibility: true, allInterfaces: true,
+            allInterfacesConfirmed: true, rechecking: true) == .StartServer)
+    let both = rdpPermissionPrompt(screenRecording: false, accessibility: false, starting: true)
+    failures = failures + check(name: "missing both permissions shows equal buttons without a primary highlight",
+        ok: both.buttons.count == 3 && both.buttons[0] == "Screen Recording…" &&
+            both.buttons[1] == "Accessibility…" && both.buttons[2] == "Later" &&
+            !both.hasPrimaryButton && both.detail.count <= 260)
+    let one = rdpPermissionPrompt(screenRecording: true, accessibility: false, starting: true)
+    failures = failures + check(name: "a single missing permission keeps its primary action over Later",
+        ok: one.buttons.count == 2 && one.buttons[0] == "Accessibility…" &&
+            one.buttons[1] == "Later" && one.hasPrimaryButton)
     return failures
 }
 
@@ -54,6 +91,11 @@ private func testMenuSettings(): Int {
         ok: args.count == 11 && args[0] == "--menu-worker" && args[2] == "127.0.0.1" &&
             args[4] == "3389" && args[6] == "60" && args[8] == "16000000" &&
             args[10] == "productivity")
+    let addresses: [UInt32] = [0x7F000001, 0, 0xC0A8012A, 0xC0A8012A, 0x0A000007]
+    let local = defaults.connectionEndpoints(addresses: addresses)
+    failures = failures + check(name: "menu previews unique network endpoints without changing local-only access",
+        ok: local.count == 2 && local[0] == "192.168.1.42:3389" && local[1] == "10.0.0.7:3389" &&
+            !defaults.allInterfaces)
     let custom = rdpMenuSettings(network: 1, port: 1, fps: 1, bitrate: 1,
         direct: true, showCursor: true, virtualDisplay: true)
     let changed = custom.arguments()
@@ -61,6 +103,11 @@ private func testMenuSettings(): Int {
         ok: changed.count == 13 && changed[2] == "0.0.0.0" && changed[4] == "3390" &&
             changed[6] == "30" && changed[8] == "8000000" && changed[10] == "direct" &&
             changed[11] == "--show-cursor" && changed[12] == "--virtual-display")
+    let remote = custom.connectionEndpoints(addresses: addresses)
+    failures = failures + check(name: "copy uses the interface IP and selected port, not the wildcard bind address",
+        ok: remote.count == 2 && remote[0] == "192.168.1.42:3390" && remote[1] == "10.0.0.7:3390")
+    failures = failures + check(name: "offline menu offers no loopback or wildcard address to copy",
+        ok: custom.connectionEndpoints(addresses: [0x7F000002, 0, 0xA9FE0101]).count == 0)
     let invalid = rdpMenuSettings(network: -1, port: 9, fps: 99, bitrate: -1,
         direct: false, showCursor: false, virtualDisplay: false)
     failures = failures + check(name: "invalid preferences never widen access",
@@ -513,8 +560,29 @@ private func testMacHalResizeAndPollSmoke(): Int {
                         },
                         .Err(_) => { failures = failures + check(name: "HAL first clipboard poll", ok: false) },
                     }
-                    match ctrl.pollCursorShape(lastSeed: 0) {
+                    match ctrl.reconfigureDisplay(logicalWidth: 3840, logicalHeight: 2160, dpiScaleMilli: 2000) {
                         .Ok(_) => { },
+                        .Err(_) => { failures = failures + check(name: "HAL reconfigureDisplay 3840x2160", ok: false) },
+                    }
+                    match ctrl.pollCursorShape(lastSeed: 0) {
+                        .Ok(optCur) => match optCur {
+                            .Some(cur) => {
+                                var visiblePx = 0
+                                var ci = 0
+                                while ci * 4 + 3 < cur.rgba.count {
+                                    if cur.rgba[ci * 4 + 3] > 0 { visiblePx = visiblePx + 1 }
+                                    ci = ci + 1
+                                }
+                                let ptrPkt = buildFastPathNewPointer(cacheIndex: 0,
+                                    width: cur.width, height: cur.height,
+                                    hotspotX: cur.hotspotX, hotspotY: cur.hotspotY, rgba: cur.rgba)
+                                let codeOff = if ptrPkt.count > 1 && (ptrPkt[1] & 0x80) != 0 { 3 } else { 2 }
+                                failures = failures + check(name: "HiDPI cursor fits FastPath PTR_NEW (<=60x60) with visible pixels",
+                                    ok: cur.width > 0 && cur.width <= 60 && cur.height > 0 && cur.height <= 60 &&
+                                        visiblePx > 0 && ptrPkt.count > codeOff && ptrPkt[codeOff] == 0x0B)
+                            },
+                            .None => { failures = failures + check(name: "HAL cursor poll returned snapshot", ok: false) },
+                        },
                         .Err(_) => { failures = failures + check(name: "HAL cursor poll smoke", ok: false) },
                     }
                 },
@@ -528,6 +596,7 @@ private func testMacHalResizeAndPollSmoke(): Int {
 
 func main(args: [String]): Int {
     var failures = 0
+    failures = failures + testSingleMenu()
     failures = failures + testMenuPermissions()
     failures = failures + testMenuSettings()
     failures = failures + testScancodeAndWireUnits()

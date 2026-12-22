@@ -11,6 +11,26 @@ public struct RdpMenuSettings {
     public let showCursor: Bool
     public let virtualDisplay: Bool
 
+    public borrowing func connectionEndpoints(addresses: [UInt32]): [String] {
+        var endpoints: [String] = []
+        var i = 0
+        while i < addresses.count {
+            let ip = addresses[i]
+            let first = ip >> 24
+            if first != 0 && first != 127 && first < 224 && (ip >> 16) != 0xA9FE {
+                let endpoint = decimalString(value: first as Int) + "." +
+                    decimalString(value: ((ip >> 16) & 255) as Int) + "." +
+                    decimalString(value: ((ip >> 8) & 255) as Int) + "." +
+                    decimalString(value: (ip & 255) as Int) + ":" + decimalString(value: self.port)
+                var j = 0
+                while j < endpoints.count && endpoints[j] != endpoint { j = j + 1 }
+                if j == endpoints.count { &endpoints.append(element: endpoint) }
+            }
+            i = i + 1
+        }
+        return endpoints
+    }
+
     public borrowing func arguments(): [String] {
         var args = ["--menu-worker", "--bind", if self.allInterfaces { "0.0.0.0" } else { "127.0.0.1" },
             "--port", decimalString(value: self.port), "--fps", decimalString(value: self.fps),
@@ -38,6 +58,39 @@ private func associated(obj: Int, key: Int): Int
 
 @c_extern(symbol: "joyeer_intrinsic_load_u8")
 private func menuByte(address: Int): UInt8
+
+@c_extern(symbol: "getifaddrs", pointer: "head")
+private func getInterfaces(head: inout [UInt8]): Int32
+
+@c_extern(symbol: "freeifaddrs")
+private func freeInterfaces(head: Int): Void
+
+private func networkAddresses(): [UInt32] {
+    var out: [UInt8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    if getInterfaces(head: &out) != 0 {
+        let _error = writeStderr(contents: "rdp-menu: could not read network interfaces\n")
+        return []
+    }
+    let head = rtReadU64LE(buf: out, offset: 0) &as Int
+    var entry = head
+    var addresses: [UInt32] = []
+    while entry != 0 {
+        // Darwin LP64 ifaddrs: next +0, flags +16, sockaddr +24.
+        let flags = menuByte(address: entry + 16)
+        let addr = rtLoadPtr(address: entry + 24)
+        // IFF_UP | IFF_RUNNING, without IFF_LOOPBACK; AF_INET sockaddr_in.
+        if (flags & 0x49) == 0x41 && addr != 0 && menuByte(address: addr + 1) == 2 {
+            let ip = ((menuByte(address: addr + 4) as UInt32) << 24) |
+                ((menuByte(address: addr + 5) as UInt32) << 16) |
+                ((menuByte(address: addr + 6) as UInt32) << 8) |
+                (menuByte(address: addr + 7) as UInt32)
+            &addresses.append(element: ip)
+        }
+        entry = rtLoadPtr(address: entry)
+    }
+    freeInterfaces(head: head)
+    return addresses
+}
 
 @c_extern(symbol: "write", pointer: "bytes")
 private func writeStatus(fd: Int32, bytes: [UInt8], count: Int): Int
@@ -83,6 +136,10 @@ public func notifyRdpMenu(client: Bool): Bool {
 
 @c_indirect()
 private func statusItemWithLength(fn: Int, bar: Int, sel: Int, length: Double): Int
+
+@c_indirect()
+private func scheduleTimer(fn: Int, type: Int, sel: Int, interval: Double,
+    target: Int, action: Int, info: Int, repeats: Bool): Int
 
 @c_indirect()
 private func observe(fn: Int, center: Int, sel: Int, observer: Int, action: Int, name: Int, obj: Int): Void
@@ -174,16 +231,53 @@ private func toggle(menu: Int, title: String, key: String) {
 
 private func render(menu: Int, status: String, symbol: String) {
     let button = associated(obj: menu, key: sel(name: "rdpButton"))
-    let description = ns(text: "Joyeer Remote Desktop: " + status)
+    let description = ns(text: "Joyeer Remote Desktop: " + status + " · TCP " + decimalString(value: settings().port))
     let image = rtMsg2IntRetInt(fn: send(), target: cls(name: "NSImage"),
         sel: sel(name: "imageWithSystemSymbolName:accessibilityDescription:"),
         a0: ns(text: symbol), a1: description)
     set(obj: button, name: "setImage:", value: image)
     set(obj: button, name: "setTitle:", value: ns(text: if image == 0 { "RDP" } else { "" }))
     set(obj: button, name: "setToolTip:", value: description)
+    set(obj: menu, name: "setTitle:", value: ns(text: status))
+    populateMenu(menu: menu)
+}
+
+@c_callback()
+private func copyAddress(menu: Int, cmd: Int, sender: Int): Void {
+    let address = get(obj: sender, name: "representedObject")
+    let strings = call(obj: cls(name: "NSArray"), name: "arrayWithObject:", arg: address)
+    let board = get(obj: cls(name: "NSPasteboard"), name: "generalPasteboard")
+    let _count = get(obj: board, name: "clearContents")
+    if !rtMsg1IntRetBool(fn: send(), target: board, sel: sel(name: "writeObjects:"), a0: strings) {
+        let _alert = dialog(title: "Could not copy address", detail: "Try copying the address again.", buttons: ["OK"])
+    }
+}
+
+// Refresh on open so switching networks does not leave stale copy targets.
+@c_callback()
+private func menuNeedsUpdate(menu: Int, cmd: Int, sender: Int): Void {
+    populateMenu(menu: menu)
+}
+
+private func populateMenu(menu: Int) {
     perform(obj: menu, name: "removeAllItems")
     let active = worker(menu: menu) != 0
-    let _header = item(menu: menu, title: status)
+    let header = item(menu: menu, title: "")
+    set(obj: header, name: "setTitle:", value: get(obj: menu, name: "title"))
+    let config = settings()
+    let endpoints = config.connectionEndpoints(addresses: networkAddresses())
+    if endpoints.count == 0 {
+        let _offline = item(menu: menu, title: "No network IPv4 address")
+    } else if !config.allInterfaces {
+        let _access = item(menu: menu, title: "Select All Interfaces for remote access")
+    }
+    var i = 0
+    while i < endpoints.count {
+        let entry = item(menu: menu, title: "Connection Address: " + endpoints[i], target: menu, action: "copyAddress:")
+        set(obj: entry, name: "setRepresentedObject:", value: ns(text: endpoints[i]))
+        set(obj: entry, name: "setToolTip:", value: ns(text: "Click to copy the address and port"))
+        i = i + 1
+    }
     let _power = item(menu: menu, title: if active { "Stop Server" } else { "Start Server" },
         target: menu, action: "toggleServer:")
     separator(menu: menu)
@@ -207,12 +301,29 @@ private func stopped(menu: Int) {
     render(menu: menu, status: "Server stopped", symbol: "desktopcomputer")
 }
 
+private func setPreference(key: String, value: Int) {
+    rtMsg2IntVoid(fn: send(), target: defaults(), sel: sel(name: "setInteger:forKey:"),
+        a0: value, a1: ns(text: key))
+}
+
 @c_callback()
 private func changeSetting(menu: Int, cmd: Int, sender: Int): Void {
     if worker(menu: menu) != 0 { return }
+    let key = get(obj: sender, name: "representedObject")
+    let value = get(obj: sender, name: "tag")
+    let isNetwork = rtMsg1IntRetBool(fn: send(), target: key, sel: sel(name: "isEqualToString:"),
+        a0: ns(text: "RdpNetwork"))
+    if isNetwork {
+        if value == 1 && preference(key: "RdpConfirmedAllInterfaces") == 0 {
+            if !confirmSharing(action: "Enable All Interfaces") { return }
+            setPreference(key: "RdpConfirmedAllInterfaces", value: 1)
+        } else if value == 0 {
+            setPreference(key: "RdpConfirmedAllInterfaces", value: 0)
+        }
+    }
     rtMsg2IntVoid(fn: send(), target: defaults(), sel: sel(name: "setInteger:forKey:"),
-        a0: get(obj: sender, name: "tag"), a1: get(obj: sender, name: "representedObject"))
-    stopped(menu: menu)
+        a0: value, a1: key)
+    if startTimer(menu: menu) != 0 { permissionsRequired(menu: menu) } else { stopped(menu: menu) }
 }
 
 @c_callback()
@@ -220,13 +331,17 @@ private func validateItem(menu: Int, cmd: Int, entry: Int): Bool {
     return get(obj: entry, name: "action") != sel(name: "changeSetting:") || worker(menu: menu) == 0
 }
 
-private func dialog(title: String, detail: String, buttons: [String]): Int {
+private func dialog(title: String, detail: String, buttons: [String],
+    hasPrimaryButton: Bool = true): Int {
     let alert = get(obj: cls(name: "NSAlert"), name: "new")
     set(obj: alert, name: "setMessageText:", value: ns(text: title))
     set(obj: alert, name: "setInformativeText:", value: ns(text: detail))
     var i = 0
     while i < buttons.count {
-        let _button = call(obj: alert, name: "addButtonWithTitle:", arg: ns(text: buttons[i]))
+        let button = call(obj: alert, name: "addButtonWithTitle:", arg: ns(text: buttons[i]))
+        if !hasPrimaryButton && i == 0 {
+            set(obj: button, name: "setKeyEquivalent:", value: ns(text: ""))
+        }
         i = i + 1
     }
     let app = get(obj: cls(name: "NSApplication"), name: "sharedApplication")
@@ -236,11 +351,11 @@ private func dialog(title: String, detail: String, buttons: [String]): Int {
     return response - 1000 // NSAlertFirstButtonReturn
 }
 
-private func confirmSharing(): Bool {
+private func confirmSharing(action: String): Bool {
     return dialog(title: "Allow remote control of this Mac?",
         detail: "Anyone who can reach this port can view and control this Mac without a password. " +
             "Use only on an isolated, trusted network.",
-        buttons: ["Cancel", "Start Server"]) == 1
+        buttons: ["Cancel", action]) == 1
 }
 
 @c_extern(symbol: "CGPreflightScreenCaptureAccess")
@@ -271,24 +386,26 @@ public func missingRdpPermissions(screenRecording: Bool, accessibility: Bool): [
 
 public enum RdpLaunchAction {
     RequestPermissions,
+    WaitForPermissions,
     ConfirmAllInterfaces,
     StartServer,
 }
 
 extension RdpLaunchAction: Equatable {}
 
-public func rdpLaunchAction(screenRecording: Bool, accessibility: Bool, allInterfaces: Bool): RdpLaunchAction {
+public func rdpLaunchAction(screenRecording: Bool, accessibility: Bool, allInterfaces: Bool,
+    allInterfacesConfirmed: Bool = false, rechecking: Bool = false): RdpLaunchAction {
     if missingRdpPermissions(screenRecording: screenRecording, accessibility: accessibility).count > 0 {
-        return .RequestPermissions
+        return if rechecking { .WaitForPermissions } else { .RequestPermissions }
     }
-    if allInterfaces {
+    if allInterfaces && !allInterfacesConfirmed {
         return .ConfirmAllInterfaces
     }
     return .StartServer
 }
 
 private func markSeen(key: String) {
-    rtMsg2IntVoid(fn: send(), target: defaults(), sel: sel(name: "setInteger:forKey:"), a0: 1, a1: ns(text: key))
+    setPreference(key: key, value: 1)
 }
 
 private func requestPermission(permission: RdpPermission) {
@@ -319,23 +436,26 @@ private func requestPermission(permission: RdpPermission) {
     }
 }
 
-private func promptPermissions(recording: Bool, control: Bool, showReady: Bool): Bool {
-    let missing = missingRdpPermissions(screenRecording: recording, accessibility: control)
-    if missing.count == 0 {
-        if showReady {
-            let _ok = dialog(title: "Permissions granted",
-                detail: "Screen Recording and Accessibility are enabled for Joyeer Remote Desktop.",
-                buttons: ["Done"])
-        }
-        return true
-    }
+public struct RdpPermissionPrompt {
+    public let detail: String
+    public let buttons: [String]
+    public let hasPrimaryButton: Bool
+}
+
+public func rdpPermissionPrompt(screenRecording: Bool, accessibility: Bool,
+    starting: Bool): RdpPermissionPrompt {
+    let missing = missingRdpPermissions(screenRecording: screenRecording, accessibility: accessibility)
     let screen = "Screen Recording"
     let access = "Accessibility"
-    let detail = screen + " · " + (if recording { "Allowed" } else { "Needed" }) +
-        "\nShares this Mac’s screen with the remote client." +
-        "\n\n" + access + " · " + (if control { "Allowed" } else { "Needed" }) +
-        "\nAllows remote keyboard and mouse input." +
+    let footer = if starting {
+        "\n\nReturn to System Permissions after each step. Starts automatically once ready; reopen if macOS asks."
+    } else {
         "\n\nReturn to System Permissions in the menu bar after each step. Reopen the app if macOS asks."
+    }
+    let detail = screen + " · " + (if screenRecording { "Allowed" } else { "Needed" }) +
+        "\nShares this Mac’s screen with the remote client." +
+        "\n\n" + access + " · " + (if accessibility { "Allowed" } else { "Needed" }) +
+        "\nAllows remote keyboard and mouse input." + footer
     var buttons: [String] = []
     var i = 0
     while i < missing.count {
@@ -343,14 +463,42 @@ private func promptPermissions(recording: Bool, control: Bool, showReady: Bool):
         i = i + 1
     }
     &buttons.append(element: "Later")
-    let choice = dialog(title: "Set up Joyeer Remote Desktop", detail: detail, buttons: buttons)
-    if choice >= 0 && choice < missing.count { requestPermission(permission: missing[choice]) }
-    return false
+    // When both permissions are missing, neither is primary over the other.
+    return RdpPermissionPrompt(detail: detail, buttons: buttons, hasPrimaryButton: missing.count == 1)
 }
 
-private func checkPermissions(showReady: Bool): Bool {
-    return promptPermissions(recording: canCaptureScreen(),
-        control: accessibilityTrusted(options: 0) != 0, showReady: showReady)
+private func requestMissingPermission(recording: Bool, control: Bool, starting: Bool): Bool {
+    let missing = missingRdpPermissions(screenRecording: recording, accessibility: control)
+    let prompt = rdpPermissionPrompt(screenRecording: recording, accessibility: control, starting: starting)
+    let choice = dialog(title: "Set up Joyeer Remote Desktop", detail: prompt.detail,
+        buttons: prompt.buttons, hasPrimaryButton: prompt.hasPrimaryButton)
+    if choice < 0 || choice >= missing.count { return false }
+    requestPermission(permission: missing[choice])
+    return true
+}
+
+private func startTimer(menu: Int): Int {
+    return associated(obj: menu, key: sel(name: "rdpStartTimer"))
+}
+
+private func cancelPendingStart(menu: Int) {
+    let timer = startTimer(menu: menu)
+    if timer == 0 { return }
+    perform(obj: timer, name: "invalidate")
+    associate(obj: menu, key: sel(name: "rdpStartTimer"), value: 0, policy: 1)
+}
+
+// Permission grants are asynchronous. Only poll on the AppKit run loop while a start is pending.
+private func waitForPermissions(menu: Int) {
+    let timer = scheduleTimer(fn: send(), type: cls(name: "NSTimer"),
+        sel: sel(name: "scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:"),
+        interval: 1.0, target: menu, action: sel(name: "recheckPermissions:"), info: 0, repeats: true)
+    associate(obj: menu, key: sel(name: "rdpStartTimer"), value: timer, policy: 1)
+}
+
+@c_callback()
+private func recheckPermissions(menu: Int, cmd: Int, timer: Int): Void {
+    if timer == startTimer(menu: menu) { startServer(menu: menu, rechecking: true) }
 }
 
 private func permissionsRequired(menu: Int) {
@@ -364,9 +512,20 @@ private func didLaunch(menu: Int, cmd: Int, note: Int): Void {
 
 @c_callback()
 private func showPermissions(menu: Int, cmd: Int, sender: Int): Void {
-    let ready = checkPermissions(showReady: true)
-    if worker(menu: menu) == 0 {
-        if ready { stopped(menu: menu) } else { permissionsRequired(menu: menu) }
+    if startTimer(menu: menu) != 0 {
+        startServer(menu: menu)
+        return
+    }
+    let recording = canCaptureScreen()
+    let control = accessibilityTrusted(options: 0) != 0
+    if recording && control {
+        let _ok = dialog(title: "Permissions granted",
+            detail: "Screen Recording and Accessibility are enabled for Joyeer Remote Desktop.",
+            buttons: ["Done"])
+        if worker(menu: menu) == 0 { stopped(menu: menu) }
+    } else {
+        if worker(menu: menu) == 0 { permissionsRequired(menu: menu) }
+        let _requested = requestMissingPermission(recording: recording, control: control, starting: false)
     }
 }
 
@@ -397,6 +556,7 @@ private func stopWorker(menu: Int) {
 
 @c_callback()
 private func willQuit(menu: Int, cmd: Int, note: Int): Void {
+    cancelPendingStart(menu: menu)
     stopWorker(menu: menu)
 }
 
@@ -417,29 +577,39 @@ private func workerUpdate(menu: Int, cmd: Int, note: Int): Void {
     let count = get(obj: data, name: "length")
     if count == 0 { return }
     let state = menuByte(address: get(obj: data, name: "bytes") + count - 1)
-    let port = decimalString(value: settings().port)
     if state == connected {
-        render(menu: menu, status: "Client connected · TCP " + port, symbol: "display.2")
+        render(menu: menu, status: "Client connected", symbol: "display.2")
     } else if state == listening {
-        render(menu: menu, status: "Listening · TCP " + port, symbol: "display")
+        render(menu: menu, status: "Listening", symbol: "display")
     }
     perform(obj: handle, name: "waitForDataInBackgroundAndNotify")
 }
 
-private func startServer(menu: Int) {
+private func startServer(menu: Int, rechecking: Bool = false) {
     if worker(menu: menu) != 0 { return }
     let recording = canCaptureScreen()
     let control = accessibilityTrusted(options: 0) != 0
     let config = settings()
-    match rdpLaunchAction(screenRecording: recording, accessibility: control,
-        allInterfaces: config.allInterfaces) {
+    let action = rdpLaunchAction(screenRecording: recording, accessibility: control,
+        allInterfaces: config.allInterfaces,
+        allInterfacesConfirmed: preference(key: "RdpConfirmedAllInterfaces") == 1,
+        rechecking: rechecking)
+    if action != .WaitForPermissions { cancelPendingStart(menu: menu) }
+    match action {
+        .WaitForPermissions => { return },
         .RequestPermissions => {
             permissionsRequired(menu: menu)
-            let _ready = promptPermissions(recording: recording, control: control, showReady: false)
+            if requestMissingPermission(recording: recording, control: control, starting: true) {
+                waitForPermissions(menu: menu)
+            }
             return
         },
         .ConfirmAllInterfaces => {
-            if !confirmSharing() { return }
+            if !confirmSharing(action: "Start Server") {
+                stopped(menu: menu)
+                return
+            }
+            setPreference(key: "RdpConfirmedAllInterfaces", value: 1)
         },
         .StartServer => { },
     }
@@ -490,7 +660,10 @@ private func menuClass(): Int {
     let type = rtObjcAllocClassPair(superclass: cls(name: "NSMenu"), name: rtCstr(text: "JoyeerRdpMenu"), extraBytes: 0)
     if type == 0 ||
        !addMethod(type: type, name: "applicationDidFinishLaunching:", imp: joyeer_intrinsic_c_callback_address(function: didLaunch)) ||
+       !addMethod(type: type, name: "menuNeedsUpdate:", imp: joyeer_intrinsic_c_callback_address(function: menuNeedsUpdate)) ||
+       !addMethod(type: type, name: "copyAddress:", imp: joyeer_intrinsic_c_callback_address(function: copyAddress)) ||
        !addMethod(type: type, name: "showPermissions:", imp: joyeer_intrinsic_c_callback_address(function: showPermissions)) ||
+       !addMethod(type: type, name: "recheckPermissions:", imp: joyeer_intrinsic_c_callback_address(function: recheckPermissions)) ||
        !addMethod(type: type, name: "changeSetting:", imp: joyeer_intrinsic_c_callback_address(function: changeSetting)) ||
        !addMethod(type: type, name: "validateMenuItem:", imp: joyeer_intrinsic_c_callback_address(function: validateItem), encoding: "B@:@") ||
        !addMethod(type: type, name: "toggleServer:", imp: joyeer_intrinsic_c_callback_address(function: toggleServer)) ||
@@ -513,7 +686,58 @@ public func isRdpAppBundle(): Bool {
     return app
 }
 
+@c_extern(symbol: "confstr", pointer: "buffer")
+private func systemPath(name: Int32, buffer: inout [UInt8], length: Int): Int
+
+@c_extern(symbol: "joyeer_intrinsic_darwin_openat_mode", pointer: "path")
+private func openMenuLock(path: inout [UInt8], descriptor: Int32, flags: Int32, mode: Int32): Int32
+
+@c_extern(symbol: "__error")
+private func menuErrno(): Int
+
+@c_extern(symbol: "close")
+private func closeMenuLock(fd: Int32): Int32
+
+public func withRdpMenuLock(path: String, run: (): Int): Int {
+    var file = rtCstr(text: path)
+    // O_CLOEXEC | O_NOFOLLOW | O_CREAT | O_EXLOCK | O_NONBLOCK | O_RDWR.
+    // The worker must not inherit the lock. Never unlink it while other launches can race.
+    let flags: Int32 = 0x01000000 | 0x100 | 0x200 | 0x20 | 0x04 | 0x02
+    var fd: Int32 = -1
+    while fd < 0 {
+        fd = openMenuLock(path: &file, descriptor: -2, flags: flags, mode: 384)
+        if fd >= 0 { break }
+        let error = rtLoadU32(address: menuErrno())
+        if error == 4 { continue } // EINTR
+        if error == 35 { return 0 } // EWOULDBLOCK: another menu owns the lock.
+        let _error = writeStderr(contents: "Could not lock Remote Desktop menu (errno \(decimalString(value: error as Int)))\n")
+        return 1
+    }
+    let code = run()
+    closeMenuLock(fd: fd)
+    return code
+}
+
 public func runRdpMenu(): Int {
+    let capacity = 1024
+    var buffer = rtZeroBytes(count: capacity)
+    // _CS_DARWIN_USER_TEMP_DIR is shared by this user's app copies and CLI launches.
+    let size = systemPath(name: 65537, buffer: &buffer, length: capacity)
+    if size <= 1 || size > buffer.count {
+        let _error = writeStderr(contents: "Could not locate the Remote Desktop menu lock directory\n")
+        return 1
+    }
+    var directory: [UInt8] = []
+    var i = 0
+    while i < size - 1 {
+        &directory.append(element: buffer[i])
+        i = i + 1
+    }
+    return withRdpMenuLock(path: byteString(bytes: directory) + "/com.joyeer.RemoteDesktop.menu.lock",
+        run: runMenuApplication)
+}
+
+private func runMenuApplication(): Int {
     let pool = rtPoolPush()
     let app = get(obj: cls(name: "NSApplication"), name: "sharedApplication")
     let _policy = rtMsg1IntRetBool(fn: send(), target: app, sel: sel(name: "setActivationPolicy:"), a0: 1)
@@ -529,9 +753,11 @@ public func runRdpMenu(): Int {
     // The outer pool keeps the status item alive for the duration of -run.
     associate(obj: menu, key: sel(name: "rdpButton"), value: button, policy: 0)
     stopped(menu: menu)
+    set(obj: menu, name: "setDelegate:", value: menu)
     set(obj: item, name: "setMenu:", value: menu)
     set(obj: app, name: "setDelegate:", value: menu)
     perform(obj: app, name: "run")
+    cancelPendingStart(menu: menu)
     stopWorker(menu: menu)
     rtObjcRelease(obj: menu)
     rtPoolPop(pool: pool)

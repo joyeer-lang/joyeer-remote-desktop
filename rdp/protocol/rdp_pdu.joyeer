@@ -335,7 +335,7 @@ public func buildFastPathNewPointer(cacheIndex: UInt16, width: UInt16, height: U
     let w = width as Int
     let h = height as Int
     if w <= 0 || h <= 0 || w > 60 || h > 60 || rgba.count != w * h * 4 {
-        return buildFastPathOutputUpdate(updateCode: 0x05, updateData: []) // PTR_NULL
+        return buildFastPathOutputUpdate(updateCode: 0x06, updateData: []) // PTR_DEFAULT
     }
     var xorMask: [UInt8] = []
     var row = h - 1
