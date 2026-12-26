@@ -9,14 +9,11 @@ for module layout and usage.
 
 ## Essential commands
 
-Build out of source; never run `cmake .` at the repository root.
-
-Bundle the static OpenSSL 3 archive (`rdp/tls/native/libJoyeerRemoteDesktopTls.a`)
-and build the signed macOS menu bar app:
+Build the signed macOS menu bar app (`fern` resolves static native libraries
+such as OpenSSL 3 directly via `[native.macos]` `static-libs` / `packages`):
 
 ```bash
-cmake -S . -B out/build -G Ninja -DJOYEER_FERN=/path/to/fern
-cmake --build out/build --target JoyeerRemoteDesktopApp
+python3 scripts/build.py --fern /path/to/fern
 codesign --verify --deep --strict "out/build/Joyeer Remote Desktop.app"
 ```
 
@@ -37,7 +34,7 @@ from configure, build, and test.
   `CoreGraphics`, `CoreMedia`, `CoreVideo`, `Foundation`, `IOSurface`,
   `ScreenCaptureKit`, `VideoToolbox`) and static OpenSSL 3 directly through
   Joyeer C interop (`@c_extern`, `@c_data`, `@c_struct()`, `@c_callback()`,
-  `@c_indirect()`, `[native.macos].frameworks`, and `native-libraries`).
+  `@c_indirect()`,   `[native.macos].frameworks`, `static-libs`, and `packages`).
 - **Keep module boundaries clean:**
   - `rdp/protocol/` (`remote_desktop.rdp.wire`): pure, portable wire codecs
     (`[MS-RDPBCGR]`, `[MS-RDPEDYC]`, `[MS-RDPEGFX]` AVC420 / ZGFX `0x04`,
@@ -87,7 +84,7 @@ from configure, build, and test.
   separate so the failure is real, then confirm the same test passes.
 - **Implementation changes:** run both `remote_desktop.rdp.wire.tests` and
   `remote_desktop.rdp.e2e` in Debug and Release, and verify
-  `JoyeerRemoteDesktopApp` builds and passes `codesign --verify --deep --strict`.
+  `python3 scripts/build.py` builds `out/build/Joyeer Remote Desktop.app` and passes `codesign --verify --deep --strict`.
   Report any unrun or blocked gates (such as live macOS GUI checks when
   Accessibility / Screen Recording grants are unavailable) explicitly.
 

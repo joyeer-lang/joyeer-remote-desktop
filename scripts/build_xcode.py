@@ -3,27 +3,23 @@
 import os
 from pathlib import Path
 import shutil
-import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build
 
 
 def main() -> None:
-    env = os.environ.copy()
-    env["PATH"] += os.pathsep + os.pathsep.join(("/opt/homebrew/bin", "/usr/local/bin"))
-    build = Path(env["TARGET_TEMP_DIR"]) / "joyeer"
-    configure = [
-        "cmake", "-S", env["SRCROOT"], "-B", str(build), "-G", "Ninja",
-        f"-DCMAKE_BUILD_TYPE={env['CONFIGURATION']}",
-    ]
-    if env.get("JOYEER_FERN"):
-        configure.append(f"-DJOYEER_FERN:FILEPATH={env['JOYEER_FERN']}")
-    subprocess.run(configure, env=env, check=True)
-    subprocess.run(
-        ["cmake", "--build", str(build), "--target", "JoyeerRemoteDesktopExecutable"],
-        env=env, check=True,
-    )
+    env = os.environ
+    repo_root = Path(env["SRCROOT"]).resolve()
+    release = env.get("CONFIGURATION", "Release") != "Debug"
+    fern = build.resolve_fern(env.get("JOYEER_FERN") or None, repo_root)
+    bin_dir = Path(env["TARGET_TEMP_DIR"]) / "joyeer" / "bin"
+    built = build.build_executable(repo_root, fern, bin_dir, release=release)
+
     destination = Path(env["TARGET_BUILD_DIR"]) / env["EXECUTABLE_PATH"]
     destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(build / "bin" / env["EXECUTABLE_NAME"], destination)
+    shutil.copy2(built, destination)
 
 
 if __name__ == "__main__":

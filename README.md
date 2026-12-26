@@ -19,8 +19,8 @@ Native, low-latency macOS Remote Desktop (RDP) server built in pure
 
 ## Prerequisites
 
-- [Joyeer](https://github.com/joyeer-lang/joyeer) toolchain (`joyeer` and `fern`, either on `PATH`, passed via `-DJOYEER_FERN=...`, or built in a sibling `../joyeer-lang` checkout)
-- CMake, Ninja, and Homebrew OpenSSL 3 (`brew install openssl@3`) on macOS
+- [Joyeer](https://github.com/joyeer-lang/joyeer) toolchain (`joyeer` and `fern`, either on `PATH`, passed via `--fern` / `JOYEER_FERN`, or built in a sibling `../joyeer-lang` checkout)
+- Homebrew OpenSSL 3 (`brew install openssl@3`) on macOS (resolved automatically by `fern` via `[native.macos]` `static-libs` / `packages`, or overridden with `--native-lib-dir` / `FERN_NATIVE_LIB_DIRS`)
 
 ## macOS menu bar app
 
@@ -28,13 +28,11 @@ With the Release toolchain and OpenSSL 3 static archives available, run from
 the repository root:
 
 ```bash
-cmake -S . -B out/build -G Ninja \
-  -DJOYEER_FERN=/path/to/fern
-cmake --build out/build --target JoyeerRemoteDesktopApp
+python3 scripts/build.py --fern /path/to/fern
 open "out/build/Joyeer Remote Desktop.app"
 ```
 
-Pass `-DJOYEER_CODESIGN_IDENTITY="Apple Development"` (or a specific signing
+Pass `--codesign-identity "Apple Development"` (or a specific signing
 identity from `security find-identity -v -p codesigning`) to sign with a
 stable certificate instead of the default ad-hoc `-` signature, so macOS keeps
 Screen Recording and Accessibility permissions across rebuilds.
@@ -81,7 +79,7 @@ the client and release the listener.
 Open [JoyeerRemoteDesktop.xcodeproj](JoyeerRemoteDesktop.xcodeproj), select
 **JoyeerRemoteDesktop → My Mac**, and use **Product → Run** for a locally
 signed Debug build. The target is for Apple Silicon and macOS 27.2 or later.
-Xcode runs the same CMake and Fern build as the command line for the executable,
+Xcode runs the same Fern build as the command line for the executable,
 then assembles and signs the app itself. The prerequisites above still apply.
 
 For distribution outside the Mac App Store:
@@ -99,7 +97,7 @@ For distribution outside the Mac App Store:
    Xcode's Apple account, not a `notarytool` keychain profile.
 
 An archive alone is not notarized. For GitHub Releases, package the **exported**
-app, not the `.xcarchive` or the ad-hoc signed CMake build. For example, from
+app, not the `.xcarchive` or the ad-hoc signed `out/build` app. For example, from
 the export directory:
 
 ```bash
@@ -145,11 +143,9 @@ from Organizer.
 
 ## Command line: Connect from Windows `mstsc.exe` to macOS
 
-1. Bundle the static OpenSSL 3 archive and build the Release RDP server binary:
+1. Build the Release RDP server binary directly with `fern`:
 
 ```bash
-cmake -S . -B out/build -G Ninja
-cmake --build out/build
 fern build --release --manifest-path rdp/server/project.toml
 ```
 
