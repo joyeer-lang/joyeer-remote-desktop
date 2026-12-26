@@ -41,7 +41,7 @@
 		B00000000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B00000000000000000000004 /* main.joyeer */ = {isa = PBXFileReference; lastKnownFileType = text; path = main.joyeer; sourceTree = "<group>"; };
 		B00000000000000000000005 /* project.toml */ = {isa = PBXFileReference; lastKnownFileType = text; path = project.toml; sourceTree = "<group>"; };
-		B00000000000000000000006 /* CMakeLists.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = CMakeLists.txt; sourceTree = "<group>"; };
+		B00000000000000000000006 /* build.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = scripts/build.py; sourceTree = "<group>"; };
 		B00000000000000000000007 /* build_xcode.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = scripts/build_xcode.py; sourceTree = "<group>"; };
 		B00000000000000000000008 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		B00000000000000000000009 /* JoyeerRemoteDesktop.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = JoyeerRemoteDesktop.xcconfig; sourceTree = "<group>"; };
@@ -61,7 +61,7 @@
 			children = (
 				C00000000000000000000001 /* hal */,
 				C00000000000000000000006 /* rdp */,
-				B00000000000000000000006 /* CMakeLists.txt */,
+				B00000000000000000000006 /* build.py */,
 				B00000000000000000000009 /* JoyeerRemoteDesktop.xcconfig */,
 				B00000000000000000000007 /* build_xcode.py */,
 				B0000000000000000000000A /* package_dmg.py */,
@@ -156,7 +156,10 @@
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = ();
-			inputPaths = ("$(SRCROOT)/scripts/build_xcode.py");
+			inputPaths = (
+				"$(SRCROOT)/scripts/build.py",
+				"$(SRCROOT)/scripts/build_xcode.py",
+			);
 			name = "Build Joyeer executable";
 			outputPaths = ("$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)");
 			runOnlyForDeploymentPostprocessing = 0;

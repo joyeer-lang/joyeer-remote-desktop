@@ -6,4 +6,7 @@ kind = "source"
 sources = ["tls.joyeer"]
 dependencies = ["System", "Foundation"]
 native-bindings = true
-native-libraries = ["native/libJoyeerRemoteDesktopTls.a"]
+
+[native.macos]
+static-libs = ["ssl", "crypto"]
+packages = ["openssl@3"]
